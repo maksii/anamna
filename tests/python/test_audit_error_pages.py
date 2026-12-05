@@ -156,3 +156,11 @@ def test_entry_point_keeps_the_access_log_off(monkeypatch):
     monkeypatch.setattr(app_module.uvicorn, "run", lambda *args, **kwargs: calls.update(kwargs))
     app_module.run()
     assert calls["access_log"] is False
+
+
+def test_framework_telemetry_is_off(tmp_path: Path, monkeypatch):
+    """FastAPI's built-in OpenTelemetry would put request paths, guest-link
+    secrets among them, into spans and logs; the environment cannot turn it on."""
+    monkeypatch.setenv("FASTAPI_OTEL_AUTO_CONFIGURE", "true")
+    telemetry = create_app(_settings(tmp_path))._telemetry
+    assert not any(telemetry[key] for key in ("tracing", "metrics", "logs", "operation_spans", "auto_configure"))

@@ -23,7 +23,7 @@ the server output. For experiments, point `ANAMNA_DB` at a throwaway file such a
 ## Tests
 
 ```bash
-uv tool run --from ruff==0.17.5 ruff check src scripts tests
+uv tool run --from ruff==0.17.6 ruff check src scripts tests
 uv run pytest --basetemp=work/pytest-run
 node --test tests/js/*.test.mjs
 uv run python -m compileall -q src

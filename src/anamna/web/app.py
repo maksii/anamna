@@ -15984,7 +15984,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     reclaim_abandoned_jobs(settings)
     telegram_service = TelegramService(settings)
 
-    app = FastAPI(title="Anamna", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan)
+    # FastAPI records OpenTelemetry spans, metrics and logs by default, and exports
+    # them when FASTAPI_OTEL_AUTO_CONFIGURE is set. A span names the request path,
+    # and a guest link carries its secret in the path (/t/<secret>): the reason the
+    # access log is off. Nothing about a request leaves through telemetry either.
+    app = FastAPI(
+        title="Anamna", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_lifespan,
+        telemetry={"tracing": False, "metrics": False, "logs": False, "operation_spans": False,
+                   "auto_configure": False},
+    )
     app.state.settings = settings
     app.state.telegram = telegram_service
     # ponytail: the generated code lives in this process's memory, so a

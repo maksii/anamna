@@ -60,7 +60,7 @@ server for `preview_start`, plus a sandbox target on a throwaway database with b
 off.
 
 ```bash
-uv tool run --from ruff==0.17.5 ruff check src scripts tests
+uv tool run --from ruff==0.17.6 ruff check src scripts tests
 uv run pytest --basetemp=work/pytest-run
 node --test tests/js/*.test.mjs
 ```
@@ -525,7 +525,7 @@ Each of these has already produced a confident, wrong, or silently missing clini
 
 1. Checks pass: the same set CI runs, plus the data validators:
    ```bash
-   uv tool run --from ruff==0.17.5 ruff check src scripts tests
+   uv tool run --from ruff==0.17.6 ruff check src scripts tests
    uv run pytest -q --basetemp=work/pytest-run
    node --test tests/js/*.test.mjs
    uv run python -m compileall -q src

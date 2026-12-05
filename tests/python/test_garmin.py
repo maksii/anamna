@@ -23,6 +23,7 @@ from __future__ import annotations
 import base64
 import json
 import time
+import urllib.parse
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -382,12 +383,28 @@ def jwt(exp_in: int = 86400) -> str:
     return f"header.{body}.signature"
 
 
+def dated(items: list[dict], key: str = "calendarDate", wrapper: str | None = None):
+    """A reply that, like Garmin, answers only the days inside the requested range
+    (startDate/endDate in the query, or the last two path segments). Answering
+    every row to every chunk counted a night once per chunk."""
+    def reply(url, kwargs):
+        parsed = urllib.parse.urlparse(url)
+        query = urllib.parse.parse_qs(parsed.query)
+        if "startDate" in query:
+            first, last = query["startDate"][0], query["endDate"][0]
+        else:
+            first, last = parsed.path.rstrip("/").split("/")[-2:]
+        picked = [item for item in items if first <= item[key] <= last]
+        return {wrapper: picked} if wrapper else picked
+    return reply
+
+
 def personal_api(monkeypatch, calls: list | None = None, **overrides):
     """A small Garmin account: one scale reading and one manual weight, a watch
     worn from 2026-10-30, one run, a fitness age."""
     routes: dict[str, object] = {
         garmin_personal.TOKEN_PATH: lambda url, kw: jwt(),
-        "/weight-service/weight/range/": {"dailyWeightSummaries": [{
+        "/weight-service/weight/range/": dated([{
             "summaryDate": "2026-08-08",
             "allWeightMetrics": [
                 {"calendarDate": "2026-08-08", "weight": 110000.0, "bmi": 32.1, "bodyFat": 31.0, "bodyWater": 51.0,
@@ -395,22 +412,22 @@ def personal_api(monkeypatch, calls: list | None = None, **overrides):
                  "date": 1786210611000, "timestampGMT": 1786199811000},
                 {"calendarDate": "2026-08-08", "weight": 110500.0, "sourceType": "MANUAL",
                  "date": 1786214211000, "timestampGMT": 1786203411000},
-            ]}]},
-        "/usersummary-service/v2/dailysummaries": lambda url, kw: {"data": [
+            ]}], key="summaryDate", wrapper="dailyWeightSummaries"),
+        "/usersummary-service/v2/dailysummaries": dated([
             {"calendarDate": "2026-10-29", "includesWellnessData": False, "movement": {"steps": 0}},
             {"calendarDate": "2026-10-30", "includesWellnessData": True,
              "movement": {"steps": 9100, "floorsAscended": 4}, "calories": {"burnedActive": 510, "burnedResting": 1950},
              "heartRate": {"restingValue": 55}, "intensityMinutes": {"moderate": 25, "vigorous": 10},
              "stress": {"avgLevel": -1}, "bodyBattery": {"maxValue": 91, "minValue": 18}},
-        ] if "2026" in url else []},
-        "/sleep-service/sleep/dailySleepSummariesByDate": [
+        ], wrapper="data"),
+        "/sleep-service/sleep/dailySleepSummariesByDate": dated([
             {"calendarDate": "2026-10-31", "sleepTimeSeconds": 25200, "deepSleepSeconds": 5400,
              "lightSleepSeconds": 14400, "remSleepSeconds": 5400, "awakeSleepSeconds": 1800,
              "sleepScores": {"overall": {"value": 79}}, "averageRespirationValue": 14.5,
              "averageSpO2Value": 95.0, "avgHeartRate": 52.0, "sleepStartTimestampLocal": "2026-10-30T23:40:00"},
             {"calendarDate": "2026-11-01", "sleepTimeSeconds": None},
-        ],
-        "/hrv-service/hrv/daily/": {"hrvSummaries": [{"calendarDate": "2026-10-31", "lastNightAvg": 44}]},
+        ]),
+        "/hrv-service/hrv/daily/": dated([{"calendarDate": "2026-10-31", "lastNightAvg": 44}], wrapper="hrvSummaries"),
         "/activitylist-service/activities/search/activities": [{
             "activityId": 7, "activityType": {"typeKey": "running"}, "startTimeLocal": "2026-11-02 07:05:00",
             "startTimeGMT": "2026-11-02 05:05:00", "duration": 2400.0, "distance": 7000.0, "calories": 520.0}],
